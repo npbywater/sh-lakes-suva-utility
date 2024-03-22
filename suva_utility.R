@@ -94,7 +94,7 @@ wrap_sql_in_transaction <- function(sql_statements) {
     return(sql)
 }
 
-process_suva <- function(source_db, db_backend_conn_str, lab_year) {
+process_suva <- function(source_db, db_backend_conn_str, lab_year, output_table_name) {
     source_conn <- get_access_conn(source_db)
     backend_conn <- get_backend_conn(db_backend_conn_str)
     
@@ -122,7 +122,7 @@ process_suva <- function(source_db, db_backend_conn_str, lab_year) {
     data_join <- subset(data_join, ! is.na(sample_num))
 
     df <- as.data.frame(data_join)
-    sqlSave(source_conn, df, "data_output", safer=FALSE)
+    sqlSave(source_conn, df, output_table_name, safer=FALSE)
     
     odbcClose(source_conn)
     odbcClose(backend_conn)
