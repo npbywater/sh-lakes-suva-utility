@@ -2,7 +2,7 @@
 ## Created for: NPS, Central Alaska Network (CAKN)
 ## Created on: 2024-March
 ## License: Public Domain
-## Version: 1.0
+## Version: 1.1
 
 library(RODBC)
 library(data.table)
