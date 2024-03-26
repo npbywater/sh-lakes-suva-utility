@@ -22,9 +22,37 @@ get_data_table <- function(conn, table_name) {
 }
 
 get_water_chemistry_keys <- function(conn, year) {
-    sql <- paste0("SELECT WaterChemistryID, PONDNAME AS site_id, CAST(SAMPLEDATE AS VARCHAR) AS SAMPLEDATE, SAMPLENUMBER AS sample_num, LAB_SAMPLE_NUMBER AS lab_sample_num, DUPLICATED_CHEM_ANALYSIS AS is_duplicate FROM tblWaterChemistry WHERE DATEPART(yyyy, SAMPLEDATE) = ", year)
+    sql <- paste0("SELECT WaterChemistryID, PONDNAME AS site_id, CAST(SAMPLEDATE AS VARCHAR) AS SAMPLEDATE, SAMPLENUMBER AS site_sample_num, LAB_SAMPLE_NUMBER AS lab_sample_num, DUPLICATED_CHEM_ANALYSIS AS is_duplicate FROM tblWaterChemistry WHERE DATEPART(yyyy, SAMPLEDATE) = ", year)
 
     return(as.data.table(sqlQuery(conn, sql)))
+}
+
+site_id2sample_number <- function(site_ids) {
+
+    get_site_sample_num <- function(id) {
+        num_len <- nchar(id)
+        if (num_len[1] == 9) {
+            return(substring(id, num_len))
+        } else {
+            return("A")
+        }
+    }
+
+    return(unlist(Map(get_site_sample_num, site_ids), use.names=FALSE))
+}
+
+site_id2pondname <- function(site_ids) {
+
+    get_pondname <- function(id) {
+        num_len <- nchar(id)
+        if (num_len[1] == 9) {
+            return(substr(id, 1, num_len - 1))
+        } else {
+            return(id)
+        }
+    }
+
+    return(unlist(Map(get_pondname, site_ids), use.names=FALSE))
 }
 
 ccal_lab_number2lab_sample_numbers <- function(lab_number) {
@@ -34,17 +62,18 @@ ccal_lab_number2lab_sample_numbers <- function(lab_number) {
 }
 
 has_duplicates <- function(lab_numbers) {
-    return(as.integer(unlist(Map(is_duplicate, lab_numbers), use.names=FALSE)))
-}
 
-is_duplicate <- function(lab_number) {
-    num_len <- nchar(lab_number)
+    is_duplicate <- function(lab_number) {
+        num_len <- nchar(lab_number)
 
-    if ("D" %in% substring(lab_number, num_len)) {
-        return(TRUE)
-    } else {
-        return(FALSE)
+        if ("D" %in% substring(lab_number, num_len)) {
+            return(TRUE)
+        } else {
+            return(FALSE)
+        }
     }
+
+    return(as.integer(unlist(Map(is_duplicate, lab_numbers), use.names=FALSE)))
 }
 
 get_table_names <- function(conn) {
@@ -57,17 +86,18 @@ create_sql_update_statements <- function(conn, table_name) {
     row_index <- data_input[, rownames]
 
     sql_update <- character()
-    
+
     for (i in row_index) {
         row <- subset(data_input, rownames == i)
         sql_update <- paste0(sql_update, "UPDATE dbo.tblWaterChemistry \n",
                              "SET SUVA_254_AU = ", row[, suva_au], "\n",
                              "WHERE WaterChemistryID = '", row[, WaterChemistryID], "'\n",
                              "  AND PONDNAME = '", row[, site_id], "'\n",
+                             "  AND SAMPLENUMBER = '", row[, site_sample_num], "'\n",
                              "  AND LAB_SAMPLE_NUMBER = ", row[, lab_sample_num], "\n",
                              "  AND SAMPLEDATE = '", row[, SAMPLEDATE], "'\n",
                              "  AND DUPLICATED_CHEM_ANALYSIS = ", row[, is_duplicate], "\n\n")
-                        
+
     }
 
     return(sql_update)
@@ -97,7 +127,7 @@ wrap_sql_in_transaction <- function(sql_statements) {
 process_suva <- function(source_db, db_backend_conn_str, lab_year, output_table_name) {
     source_conn <- get_access_conn(source_db)
     backend_conn <- get_backend_conn(db_backend_conn_str)
-    
+
     data_table_names <- get_table_names(source_conn)
 
     suva_table_names <- data_table_names[grep("q_suva_", data_table_names)]
@@ -110,11 +140,17 @@ process_suva <- function(source_db, db_backend_conn_str, lab_year, output_table_
         }
     }
 
-    data[, c("lab_sample_num", "is_duplicate") :=
-            .(ccal_lab_number2lab_sample_numbers(sample_num),
-              has_duplicates(sample_num))]
+    ## Capitalize site_id strings.
+    data <- data[, site_id := toupper(site_id)]
 
-    data_unique <- unique(data[, .(site_id, lab_sample_num, is_duplicate)])
+    data[, c("lab_sample_num", "is_duplicate", "site_sample_num") :=
+            .(ccal_lab_number2lab_sample_numbers(sample_num),
+              has_duplicates(sample_num),
+              site_id2sample_number(site_id))]
+
+    data[, site_id := site_id2pondname(site_id)]
+
+    data_unique <- unique(data[, .(site_id, lab_sample_num, is_duplicate, site_sample_num)])
 
     water_chemistry_data <- get_water_chemistry_keys(backend_conn, lab_year)
 
@@ -123,7 +159,7 @@ process_suva <- function(source_db, db_backend_conn_str, lab_year, output_table_
 
     df <- as.data.frame(data_join)
     sqlSave(source_conn, df, output_table_name, safer=FALSE)
-    
+
     odbcClose(source_conn)
     odbcClose(backend_conn)
 
@@ -135,7 +171,7 @@ write_suva_update_statements <- function(source_db, sql_update_output_dir, input
                        format(Sys.time(), "%Y.%m.%dT%H.%M.%S"), ".sql", sep="")
 
     update_suva_file_path <- file.path(sql_update_output_dir, file_name)
-    
+
     source_conn <- get_access_conn(SOURCE_DB)
 
     sql_statements <- create_sql_update_statements(source_conn, input_table_name)
