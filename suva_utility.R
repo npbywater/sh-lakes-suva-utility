@@ -158,7 +158,10 @@ process_suva <- function(source_db, db_backend_conn_str, lab_year, output_table_
     data_join <- subset(data_join, ! is.na(sample_num))
 
     df <- as.data.frame(data_join)
-    sqlSave(source_conn, df, output_table_name, safer=FALSE)
+    df[, "SAMPLEDATE"] = as.Date(df[, "SAMPLEDATE"], "%b %d %Y")
+
+    sqlSave(source_conn, df, output_table_name,
+            varTypes=c("SAMPLEDATE" = "DATETIME"), verbose=TRUE, append=TRUE, safer=TRUE)
 
     odbcClose(source_conn)
     odbcClose(backend_conn)
