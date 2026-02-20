@@ -1,3 +1,7 @@
+## Created by: Nick Bywater
+## Created for: NPS, Central Alaska Network (CAKN)
+## License: The Unlicense (Public Domain)
+
 source("suva_utility.R")
 
 SQL_UPDATE_OUTPUT_DIR <- "M:/fake/directory_path"

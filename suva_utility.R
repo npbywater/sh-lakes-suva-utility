@@ -1,7 +1,7 @@
 ## Created by: Nick Bywater
 ## Created for: NPS, Central Alaska Network (CAKN)
 ## Created on: 2024-March
-## License: Public Domain
+## License: The Unlicense (Public Domain)
 ## Version: 1.1
 
 library(RODBC)
