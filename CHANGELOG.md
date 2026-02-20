@@ -13,10 +13,12 @@ scheme as implemented by the
 
 - Add example script file `example_script.R` to version control.
 - Add change log file `CHANGLOG.md`  to version control.
+- Add "The Unlicense" `LICENSE` file.
 
 ### Changed
 - Revise the data type of the column `SAMPLEDATE` to that of
-  "datetime" data type in the created MS Access "data_output" table.
+  "datetime" data type in the created MS Access `data_output` table.
+- Revise license to `The Unlicense (Public Domain)`.
 
 ## [1.1] - 2024-03-26
 
